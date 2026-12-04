@@ -6,17 +6,21 @@
 <meta name="robots" content="noindex,nofollow">
 <title>FENRIR – Mes infos</title>
 <link rel="stylesheet" href="app.css">
+<link rel="icon" href="img/icone.png">
+<link rel="apple-touch-icon" href="img/icone.png">
+<meta name="theme-color" content="#bfdff4">
 <script src="config.js"></script>
 </head>
 <body>
 <header class="barre">
-  <h1>FENRIR</h1>
+  <img class="logo" src="img/logo.png" alt="FENRIR">
   <div><a id="retourAdmin" class="bouton secondaire" href="admin.html" hidden>← Admin</a>
   <button class="secondaire" id="deco">Déconnexion</button></div>
 </header>
 <main class="conteneur">
-  <p id="bonjour" class="doux"></p>
+  <div class="accueil"><img src="img/hermine.webp" alt=""><p id="bonjour"></p></div>
   <div id="infos"><p class="vide">Chargement…</p></div>
+  <img class="deco-bas" src="img/menhir.webp" alt="">
 </main>
 <script type="module">
 import { supabase, profilCourant, deconnexion, esc, texteRiche, dateFr } from "./js/common.js";
@@ -63,7 +67,7 @@ for (const r of rubriques || []) {
   } else contenu = texteRiche(v);
   cartes.push(`<section class="carte"><h2>${esc(r.libelle)}</h2><div>${contenu}</div></section>`);
 }
-zone.innerHTML = cartes.length ? cartes.join("") : `<p class="vide">Aucune information pour le moment. Revenez bientôt !</p>`;
+zone.innerHTML = cartes.length ? cartes.join("") : `<div class="vide"><img src="img/korrigan.webp" alt="">Aucune information pour le moment. Revenez bientôt !</div>`;
 </script>
 </body>
 </html>

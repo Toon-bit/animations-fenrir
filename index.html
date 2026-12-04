@@ -6,13 +6,18 @@
 <meta name="robots" content="noindex,nofollow">
 <title>FENRIR – Espace artistes</title>
 <link rel="stylesheet" href="app.css">
+<link rel="icon" href="img/icone.png">
+<link rel="apple-touch-icon" href="img/icone.png">
+<meta name="theme-color" content="#bfdff4">
 <script src="config.js"></script>
 </head>
 <body>
 <main class="centre">
-  <form class="carte login" id="form">
-    <h1>FENRIR</h1>
-    <p class="doux" style="text-align:center">Espace artistes</p>
+  <div class="login">
+  <img class="login-illu" src="img/loup.webp" alt="">
+  <form class="carte" id="form">
+    <img class="logo" src="img/logo.png" alt="FENRIR – Festival des elfes, des nains, des rôlistes, de l'imaginaire et des rêveries">
+    <p class="doux" style="text-align:center;margin-top:0">Espace artistes</p>
     <label for="email">E-mail</label>
     <input id="email" type="email" autocomplete="username" required>
     <label for="mdp">Mot de passe</label>
@@ -20,6 +25,7 @@
     <div class="erreur" id="erreur"></div>
     <button type="submit" id="btn" style="width:100%;margin-top:8px">Se connecter</button>
   </form>
+  </div>
 </main>
 <script type="module">
 import { supabase, profilCourant } from "./js/common.js";
