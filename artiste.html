@@ -30,47 +30,74 @@ document.getElementById("deco").onclick = deconnexion;
 const moi = await profilCourant();
 if (!moi) location.replace("./");
 
-// Un admin peut prévisualiser la page d'un artiste : artiste.html?id=...
-const idApercu = moi.is_admin ? new URLSearchParams(location.search).get("id") : null;
-const cible = idApercu || moi.id;
 if (moi.is_admin) document.getElementById("retourAdmin").hidden = false;
 
+const params = new URLSearchParams(location.search);
+const integre = moi.is_admin && params.get("integre") === "1"; // volet d'aperçu dans l'admin
+if (integre) { document.getElementById("retourAdmin").hidden = true; document.getElementById("deco").hidden = true; }
+
+const zone = document.getElementById("infos");
+const { data: rubriques } = await supabase.from("rubriques").select("*").eq("active", true).order("ordre");
+
+const urlsSignees = {};
+async function urlFichier(chemin) {
+  if (!(chemin in urlsSignees)) {
+    const { data } = await supabase.storage.from("documents").createSignedUrl(chemin, 3600);
+    urlsSignees[chemin] = data?.signedUrl || null;
+  }
+  return urlsSignees[chemin];
+}
+
+let rendu = 0;
+async function afficher(nom, infos) {
+  const tour = ++rendu;
+  document.getElementById("bonjour").textContent = `Bonjour ${nom}, voici les infos pour votre venue.`;
+  const parRubrique = Object.fromEntries(infos.filter(i => i.valeur).map(i => [i.rubrique_id, i.valeur]));
+  const cartes = [];
+  // Les infos importantes passent toujours en premier
+  const triees = [...(rubriques || [])].sort((a, b) => (b.type === "info") - (a.type === "info"));
+  for (const r of triees) {
+    const v = parRubrique[r.id];
+    if (!v) continue;
+    let contenu;
+    if (r.type === "lien") contenu = `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
+    else if (r.type === "date") contenu = esc(dateFr(v));
+    else if (r.type === "fichier") {
+      const url = await urlFichier(v);
+      const nomFichier = v.split("/").pop();
+      contenu = url
+        ? `<a class="bouton" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir ${esc(nomFichier)}</a>`
+        : `<span class="doux">Fichier indisponible</span>`;
+    } else contenu = texteRiche(v);
+    const classe = r.type === "info" ? "carte alerte" : "carte";
+    cartes.push(`<section class="${classe}"><h2>${esc(r.libelle)}</h2><div>${contenu}</div></section>`);
+  }
+  if (tour !== rendu) return; // un rendu plus récent a pris le relais
+  zone.innerHTML = cartes.length ? cartes.join("") : `<div class="vide"><img src="img/korrigan.webp" alt="">Aucune information pour le moment. Revenez bientôt !</div>`;
+}
+
+// Aperçu en direct depuis l'admin : reçoit le contenu du formulaire non enregistré
+if (integre) {
+  window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.data?.type !== "apercu") return;
+    afficher(e.data.nom, e.data.infos.filter(i => i.visible));
+  });
+  window.parent.postMessage({ type: "apercu-pret" }, location.origin);
+}
+
+// Un admin peut prévisualiser la page d'un artiste : artiste.html?id=...
+const idApercu = moi.is_admin ? params.get("id") : null;
+const cible = idApercu || moi.id;
 let nom = moi.nom;
 if (idApercu) {
   const { data } = await supabase.from("profiles").select("nom").eq("id", idApercu).single();
-  nom = (data?.nom || "") + " (aperçu admin)";
+  nom = (data?.nom || "") + (integre ? "" : " (aperçu admin)");
 }
-document.getElementById("bonjour").textContent = `Bonjour ${nom}, voici les infos pour votre venue.`;
-
-const { data: rubriques } = await supabase.from("rubriques").select("*").eq("active", true).order("ordre");
-let q = supabase.from("infos").select("rubrique_id, valeur").eq("artiste_id", cible).neq("valeur", "");
+let q = supabase.from("infos").select("rubrique_id, valeur, visible").eq("artiste_id", cible).neq("valeur", "");
 if (idApercu) q = q.eq("visible", true); // l'aperçu montre exactement ce que voit l'artiste
 const { data: infos, error } = await q;
-
-const zone = document.getElementById("infos");
 if (error) { zone.innerHTML = `<p class="erreur">Impossible de charger vos informations.</p>`; throw error; }
-
-const parRubrique = Object.fromEntries((infos || []).map(i => [i.rubrique_id, i.valeur]));
-const cartes = [];
-// Les infos importantes passent toujours en premier
-const triees = [...(rubriques || [])].sort((a, b) => (b.type === "info") - (a.type === "info"));
-for (const r of triees) {
-  const v = parRubrique[r.id];
-  if (!v) continue;
-  let contenu;
-  if (r.type === "lien") contenu = `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
-  else if (r.type === "date") contenu = esc(dateFr(v));
-  else if (r.type === "fichier") {
-    const { data } = await supabase.storage.from("documents").createSignedUrl(v, 3600);
-    const nomFichier = v.split("/").pop();
-    contenu = data?.signedUrl
-      ? `<a class="bouton" href="${esc(data.signedUrl)}" target="_blank" rel="noopener">Ouvrir ${esc(nomFichier)}</a>`
-      : `<span class="doux">Fichier indisponible</span>`;
-  } else contenu = texteRiche(v);
-  const classe = r.type === "info" ? "carte alerte" : "carte";
-  cartes.push(`<section class="${classe}"><h2>${esc(r.libelle)}</h2><div>${contenu}</div></section>`);
-}
-zone.innerHTML = cartes.length ? cartes.join("") : `<div class="vide"><img src="img/korrigan.webp" alt="">Aucune information pour le moment. Revenez bientôt !</div>`;
+if (rendu === 0) afficher(nom, infos || []);
 </script>
 </body>
 </html>

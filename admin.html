@@ -70,6 +70,11 @@
         </div>
       </div>
     </div>
+
+    <aside class="volet-apercu" id="volet" hidden>
+      <div class="doux" style="text-align:center;margin-bottom:8px">Aperçu téléphone, en direct</div>
+      <div class="telephone"><iframe id="apercuFrame" title="Aperçu de la page artiste"></iframe></div>
+    </aside>
   </section>
 
   <!-- ===== RUBRIQUES ===== -->
@@ -160,6 +165,7 @@ $("recherche").oninput = afficherListe;
 function afficherCreation() {
   artisteCourant = null;
   $("edition").hidden = true; $("creation").hidden = false;
+  $("volet").hidden = true;
   afficherListe();
   $("cNom").focus();
 }
@@ -183,6 +189,33 @@ function alertIdentifiants(nom, identifiant, mdp) {
   const txt = `Bonjour ${nom},\nVoici votre accès à l'espace artistes FENRIR :\n${lien}\nIdentifiant : ${identifiant}\nMot de passe : ${mdp}`;
   $("cErr").innerHTML = `<span class="succes">Identifiants à transmettre à l'artiste :</span><textarea readonly style="margin-top:6px">${esc(txt)}</textarea>`;
 }
+
+// ===== Aperçu téléphone en direct (écran large) =====
+function etatFormulaire() {
+  return {
+    type: "apercu",
+    nom: $("edNom").value.trim(),
+    infos: [...document.querySelectorAll("#edChamps [data-val]")].map(el => ({
+      rubrique_id: Number(el.dataset.val),
+      valeur: el.value,
+      visible: document.querySelector(`[data-vis="${el.dataset.val}"]`).checked,
+    })),
+  };
+}
+let minuterie;
+function majApercu() {
+  clearTimeout(minuterie);
+  minuterie = setTimeout(() => {
+    const f = $("apercuFrame");
+    if (artisteCourant && f.contentWindow) f.contentWindow.postMessage(etatFormulaire(), location.origin);
+  }, 250);
+}
+window.addEventListener("message", (e) => {
+  if (e.origin === location.origin && e.data?.type === "apercu-pret") majApercu();
+});
+$("edChamps").addEventListener("input", majApercu);
+$("edChamps").addEventListener("change", majApercu);
+$("edNom").addEventListener("input", majApercu);
 
 $("listeArtistes").onclick = (e) => {
   const b = e.target.closest("[data-edit]"); if (b) ouvrirEdition(b.dataset.edit);
@@ -233,6 +266,8 @@ async function ouvrirEdition(id) {
       <label class="bascule"><input type="checkbox" data-vis="${r.id}" ${i.visible ? "checked" : ""}> Visible par l'artiste</label></div>`;
   }).join("") || `<p class="doux">Aucune rubrique active.</p>`;
   $("creation").hidden = true; $("edition").hidden = false;
+  $("volet").hidden = false;
+  $("apercuFrame").src = `artiste.html?id=${id}&integre=1`;
   afficherListe();
   if (window.innerWidth < 900) $("edition").scrollIntoView({ behavior: "smooth" });
 }
@@ -246,6 +281,7 @@ $("edChamps").onchange = async (e) => {
   if (error) { alert("Envoi impossible : " + error.message); return; }
   document.querySelector(`[data-val="${rid}"]`).value = chemin;
   document.querySelector(`[data-nomfichier="${rid}"]`).textContent = "Fichier actuel : " + propre + " (pensez à enregistrer)";
+  majApercu();
 };
 
 $("edEnregistrer").onclick = async () => {
