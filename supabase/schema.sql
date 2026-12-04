@@ -190,3 +190,17 @@ end $$;
 drop trigger if exists artiste_apres_creation on public.profiles;
 create trigger artiste_apres_creation after insert on public.profiles
   for each row execute function public.artiste_apres_creation();
+
+-- 8. -- Types "lien" et "date" retirés : les rubriques existantes deviennent du texte
+-- (les liens restent cliquables, les dates sont écrites en clair).
+alter table public.rubriques drop constraint if exists rubriques_type_check;
+update public.infos i
+   set valeur = to_char(i.valeur::timestamp, 'DD/MM/YYYY "à" HH24"h"MI')
+  from public.rubriques r
+ where r.id = i.rubrique_id and r.type = 'date' and i.valeur ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}';
+update public.rubriques
+   set valeur_defaut = to_char(valeur_defaut::timestamp, 'DD/MM/YYYY "à" HH24"h"MI')
+ where type = 'date' and valeur_defaut ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}';
+update public.rubriques set type = 'texte' where type in ('lien','date');
+alter table public.rubriques add constraint rubriques_type_check
+  check (type in ('texte','fichier','info'));
