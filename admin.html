@@ -42,7 +42,9 @@
     <div class="carte" id="edition" hidden>
       <h2 id="edTitre"></h2>
       <p class="doux">Remplissez les rubriques et cochez « Visible » pour que l'artiste les voie.</p>
-      <div id="edChamps"></div>
+      <label for="edNom">Nom affiché</label>
+      <input id="edNom" required>
+      <div id="edChamps" style="margin-top:16px"></div>
       <div class="ligne" style="margin-top:16px">
         <button id="edEnregistrer">Enregistrer</button>
         <a class="bouton secondaire" id="edApercu" target="_blank">Voir comme l'artiste</a>
@@ -171,6 +173,7 @@ async function ouvrirEdition(id) {
   const { data } = await supabase.from("infos").select("*").eq("artiste_id", id);
   const infos = Object.fromEntries((data || []).map(i => [i.rubrique_id, i]));
   $("edTitre").textContent = `Infos de ${artisteCourant.nom}`;
+  $("edNom").value = artisteCourant.nom;
   $("edApercu").href = `artiste.html?id=${id}`;
   $("edChamps").innerHTML = rubriques.filter(r => r.active).map(r => {
     const i = infos[r.id] || { valeur: "", visible: false };
@@ -200,6 +203,15 @@ $("edChamps").onchange = async (e) => {
 };
 
 $("edEnregistrer").onclick = async () => {
+  const nouveauNom = $("edNom").value.trim();
+  if (!nouveauNom) { alert("Le nom ne peut pas être vide."); return; }
+  if (nouveauNom !== artisteCourant.nom) {
+    const { error } = await supabase.from("profiles").update({ nom: nouveauNom }).eq("id", artisteCourant.id);
+    if (error) { alert("Erreur : " + error.message); return; }
+    artisteCourant.nom = nouveauNom;
+    $("edTitre").textContent = `Infos de ${nouveauNom}`;
+    await chargerArtistes();
+  }
   const lignes = [...document.querySelectorAll("#edChamps [data-val]")].map(el => ({
     artiste_id: artisteCourant.id,
     rubrique_id: Number(el.dataset.val),
