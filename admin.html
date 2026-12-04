@@ -105,9 +105,14 @@ async function comptes(corps) {
 }
 
 function genererMdp() {
-  const c = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const a = crypto.getRandomValues(new Uint32Array(12));
-  return Array.from(a, n => c[n % c.length]).join("");
+  // 12 caractères dont au moins une minuscule, une majuscule, un chiffre et un caractère spécial
+  const groupes = ["abcdefghjkmnpqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789", "!@#$%&*?-+="];
+  const tous = groupes.join("");
+  const hasard = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+  const car = groupes.map(g => g[hasard(g.length)]);
+  while (car.length < 12) car.push(tous[hasard(tous.length)]);
+  for (let i = car.length - 1; i > 0; i--) { const j = hasard(i + 1); [car[i], car[j]] = [car[j], car[i]]; }
+  return car.join("");
 }
 $("genMdp").onclick = () => $("cMdp").value = genererMdp();
 $("cMdp").value = genererMdp();
