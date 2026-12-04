@@ -44,7 +44,7 @@ button:hover,.bouton:hover{filter:brightness(1.08)}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--ciel);border-color:var(--accent)}
 .onglets button{background:#fff}
 .onglets button.actif{background:var(--vert);border-color:var(--vert);color:#fff}
-.login .logo{display:block;width:100%;max-width:300px;margin:0 auto 4px}
+.login .logo{display:block;width:100%;max-width:100px;margin:0 auto 4px}
 .login-illu{display:block;width:180px;margin:0 auto -24px;position:relative;z-index:1}
 .accueil{display:flex;align-items:center;gap:12px}
 .accueil img{width:110px;flex:0 0 auto}
