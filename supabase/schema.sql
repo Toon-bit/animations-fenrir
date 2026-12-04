@@ -10,13 +10,14 @@ create table if not exists public.profiles (
   is_admin    boolean not null default false,
   created_at  timestamptz not null default now()
 );
+alter table public.profiles add column if not exists email text;
 
 -- Crée automatiquement un profil à chaque nouveau compte
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, nom)
-  values (new.id, coalesce(new.raw_user_meta_data->>'nom', new.email));
+  insert into public.profiles (id, nom, email)
+  values (new.id, coalesce(new.raw_user_meta_data->>'nom', new.email), new.email);
   return new;
 end $$;
 
@@ -39,6 +40,9 @@ create table if not exists public.rubriques (
   ordre     int  not null default 0,
   active    boolean not null default true
 );
+
+-- rattrape l'e-mail des comptes créés avant cette colonne
+update public.profiles p set email = u.email from auth.users u where u.id = p.id and p.email is null;
 
 -- 3. Valeurs par artiste et par rubrique ------------------------------
 create table if not exists public.infos (

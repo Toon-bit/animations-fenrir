@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>FENRIR – Admin</title>
+<link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="barre">
+  <h1>FENRIR · Admin</h1>
+  <button class="secondaire" id="deco">Déconnexion</button>
+</header>
+<main class="conteneur">
+  <nav class="onglets">
+    <button data-onglet="artistes" class="actif">Artistes</button>
+    <button data-onglet="rubriques">Rubriques</button>
+  </nav>
+
+  <!-- ===== ARTISTES ===== -->
+  <section id="artistes">
+    <div class="carte">
+      <h2>Nouvel artiste</h2>
+      <form id="formCreer">
+        <label>Nom affiché</label><input id="cNom" required>
+        <label>E-mail (identifiant)</label><input id="cEmail" type="email" required>
+        <label>Mot de passe</label>
+        <div class="ligne"><input id="cMdp" required minlength="8"><button type="button" class="secondaire" id="genMdp" style="flex:0 0 auto">Générer</button></div>
+        <div class="erreur" id="cErr"></div>
+        <button type="submit">Créer le compte</button>
+      </form>
+    </div>
+    <div class="carte">
+      <h2>Artistes</h2>
+      <div id="listeArtistes"><p class="doux">Chargement…</p></div>
+    </div>
+    <div class="carte" id="edition" hidden>
+      <h2 id="edTitre"></h2>
+      <p class="doux">Remplissez les rubriques et cochez « Visible » pour que l'artiste les voie.</p>
+      <div id="edChamps"></div>
+      <div class="ligne" style="margin-top:16px">
+        <button id="edEnregistrer">Enregistrer</button>
+        <a class="bouton secondaire" id="edApercu" target="_blank">Voir comme l'artiste</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== RUBRIQUES ===== -->
+  <section id="rubriques" hidden>
+    <div class="carte">
+      <h2>Ajouter une rubrique</h2>
+      <form id="formRub" class="ligne">
+        <input id="rLib" placeholder="Nom de la rubrique" required>
+        <select id="rType" style="flex:0 0 140px">
+          <option value="texte">Texte</option><option value="lien">Lien</option>
+          <option value="date">Date</option><option value="fichier">Fichier</option>
+        </select>
+        <button type="submit" style="flex:0 0 auto">Ajouter</button>
+      </form>
+    </div>
+    <div class="carte">
+      <h2>Rubriques existantes</h2>
+      <p class="doux">Une rubrique désactivée est masquée pour tous les artistes, sans perdre son contenu.</p>
+      <div id="listeRub"></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { supabase, profilCourant, deconnexion, esc } from "./js/common.js";
+
+const moi = await profilCourant();
+if (!moi) location.replace("./");
+else if (!moi.is_admin) location.replace("artiste.html");
+
+document.getElementById("deco").onclick = deconnexion;
+const $ = (id) => document.getElementById(id);
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.style.display = "block"; setTimeout(() => e.style.display = "none", 2500); };
+
+// --- onglets
+document.querySelectorAll("[data-onglet]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-onglet]").forEach(x => x.classList.toggle("actif", x === b));
+  $("artistes").hidden = b.dataset.onglet !== "artistes";
+  $("rubriques").hidden = b.dataset.onglet !== "rubriques";
+});
+
+// --- appel de la fonction serveur de gestion des comptes
+async function comptes(corps) {
+  const { data, error } = await supabase.functions.invoke("gerer-comptes", { body: corps });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).erreur || msg; } catch {}
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function genererMdp() {
+  const c = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const a = crypto.getRandomValues(new Uint32Array(12));
+  return Array.from(a, n => c[n % c.length]).join("");
+}
+$("genMdp").onclick = () => $("cMdp").value = genererMdp();
+$("cMdp").value = genererMdp();
+
+// ===================== ARTISTES =====================
+let artistes = [], rubriques = [], artisteCourant = null;
+
+async function chargerArtistes() {
+  const { data } = await supabase.from("profiles").select("*").eq("is_admin", false).order("nom");
+  artistes = data || [];
+  $("listeArtistes").innerHTML = artistes.length ? artistes.map(a => `
+    <div class="liste-item">
+      <div><strong>${esc(a.nom)}</strong><br><span class="doux">${esc(a.email || "")}</span></div>
+      <div class="ligne" style="flex:0 0 auto">
+        <button class="petit" data-edit="${a.id}">Infos</button>
+        <button class="petit secondaire" data-mdp="${a.id}">Mot de passe</button>
+        <button class="petit danger" data-suppr="${a.id}">Supprimer</button>
+      </div>
+    </div>`).join("") : `<p class="doux">Aucun artiste pour l'instant.</p>`;
+}
+
+$("formCreer").onsubmit = async (e) => {
+  e.preventDefault(); $("cErr").textContent = "";
+  const nom = $("cNom").value.trim(), email = $("cEmail").value.trim(), mdp = $("cMdp").value;
+  try {
+    await comptes({ action: "creer", nom, email, mot_de_passe: mdp });
+    toast("Compte créé");
+    alertIdentifiants(nom, email, mdp);
+    e.target.reset(); $("cMdp").value = genererMdp();
+    await chargerArtistes();
+  } catch (err) { $("cErr").textContent = err.message; }
+};
+
+function alertIdentifiants(nom, email, mdp) {
+  const lien = location.href.replace(/admin\.html.*$/, "");
+  const txt = `Bonjour ${nom},\nVoici votre accès à l'espace artistes FENRIR :\n${lien}\nIdentifiant : ${email}\nMot de passe : ${mdp}`;
+  $("cErr").innerHTML = `<span class="succes">Identifiants à transmettre à l'artiste :</span><textarea readonly style="margin-top:6px">${esc(txt)}</textarea>`;
+}
+
+$("listeArtistes").onclick = async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.edit) return ouvrirEdition(b.dataset.edit);
+  const a = artistes.find(x => x.id === (b.dataset.mdp || b.dataset.suppr));
+  if (b.dataset.mdp) {
+    const mdp = prompt(`Nouveau mot de passe pour ${a.nom} :`, genererMdp());
+    if (!mdp) return;
+    try { await comptes({ action: "mot_de_passe", id: a.id, mot_de_passe: mdp }); toast("Mot de passe changé"); }
+    catch (err) { alert(err.message); }
+  }
+  if (b.dataset.suppr) {
+    if (!confirm(`Supprimer définitivement ${a.nom} et toutes ses infos ?`)) return;
+    try { await comptes({ action: "supprimer", id: a.id }); toast("Artiste supprimé"); $("edition").hidden = true; await chargerArtistes(); }
+    catch (err) { alert(err.message); }
+  }
+};
+
+async function chargerRubriques() {
+  const { data } = await supabase.from("rubriques").select("*").order("ordre");
+  rubriques = data || [];
+}
+
+async function ouvrirEdition(id) {
+  artisteCourant = artistes.find(a => a.id === id);
+  const { data } = await supabase.from("infos").select("*").eq("artiste_id", id);
+  const infos = Object.fromEntries((data || []).map(i => [i.rubrique_id, i]));
+  $("edTitre").textContent = `Infos de ${artisteCourant.nom}`;
+  $("edApercu").href = `artiste.html?id=${id}`;
+  $("edChamps").innerHTML = rubriques.filter(r => r.active).map(r => {
+    const i = infos[r.id] || { valeur: "", visible: false };
+    let champ;
+    if (r.type === "texte") champ = `<textarea data-val="${r.id}">${esc(i.valeur)}</textarea>`;
+    else if (r.type === "lien") champ = `<input type="url" data-val="${r.id}" value="${esc(i.valeur)}" placeholder="https://…">`;
+    else if (r.type === "date") champ = `<input type="datetime-local" data-val="${r.id}" value="${esc(i.valeur)}">`;
+    else champ = `<input type="hidden" data-val="${r.id}" value="${esc(i.valeur)}">
+      <div class="doux" data-nomfichier="${r.id}">${i.valeur ? "Fichier actuel : " + esc(i.valeur.split("/").pop()) : "Aucun fichier"}</div>
+      <input type="file" data-fichier="${r.id}">`;
+    return `<div class="champ"><label>${esc(r.libelle)}</label>${champ}
+      <label class="bascule"><input type="checkbox" data-vis="${r.id}" ${i.visible ? "checked" : ""}> Visible par l'artiste</label></div>`;
+  }).join("") || `<p class="doux">Aucune rubrique active.</p>`;
+  $("edition").hidden = false;
+  $("edition").scrollIntoView({ behavior: "smooth" });
+}
+
+$("edChamps").onchange = async (e) => {
+  const rid = e.target.dataset.fichier; if (!rid) return;
+  const f = e.target.files[0]; if (!f) return;
+  const propre = f.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]/g, "_");
+  const chemin = `${artisteCourant.id}/${rid}-${propre}`;
+  const { error } = await supabase.storage.from("documents").upload(chemin, f, { upsert: true });
+  if (error) { alert("Envoi impossible : " + error.message); return; }
+  document.querySelector(`[data-val="${rid}"]`).value = chemin;
+  document.querySelector(`[data-nomfichier="${rid}"]`).textContent = "Fichier actuel : " + propre + " (pensez à enregistrer)";
+};
+
+$("edEnregistrer").onclick = async () => {
+  const lignes = [...document.querySelectorAll("#edChamps [data-val]")].map(el => ({
+    artiste_id: artisteCourant.id,
+    rubrique_id: Number(el.dataset.val),
+    valeur: el.value,
+    visible: document.querySelector(`[data-vis="${el.dataset.val}"]`).checked,
+    updated_at: new Date().toISOString(),
+  }));
+  const { error } = await supabase.from("infos").upsert(lignes);
+  if (error) alert("Erreur : " + error.message); else toast("Enregistré");
+};
+
+// ===================== RUBRIQUES =====================
+function afficherRubriques() {
+  $("listeRub").innerHTML = rubriques.map((r, idx) => `
+    <div class="liste-item">
+      <div class="ligne">
+        <input value="${esc(r.libelle)}" data-lib="${r.id}">
+        <span class="doux" style="flex:0 0 auto">${r.type}</span>
+      </div>
+      <div class="ligne" style="flex:0 0 auto">
+        <button class="petit secondaire" data-monter="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+        <button class="petit secondaire" data-descendre="${idx}" ${idx === rubriques.length - 1 ? "disabled" : ""}>↓</button>
+        <button class="petit ${r.active ? "secondaire" : ""}" data-active="${r.id}">${r.active ? "Désactiver" : "Activer"}</button>
+        <button class="petit danger" data-supprub="${r.id}">✕</button>
+      </div>
+    </div>`).join("");
+}
+
+$("formRub").onsubmit = async (e) => {
+  e.preventDefault();
+  const ordre = (rubriques.at(-1)?.ordre || 0) + 10;
+  const { error } = await supabase.from("rubriques").insert({ libelle: $("rLib").value.trim(), type: $("rType").value, ordre });
+  if (error) return alert(error.message);
+  e.target.reset(); await chargerRubriques(); afficherRubriques(); toast("Rubrique ajoutée");
+};
+
+$("listeRub").onchange = async (e) => {
+  const id = e.target.dataset.lib; if (!id) return;
+  await supabase.from("rubriques").update({ libelle: e.target.value.trim() }).eq("id", id);
+  await chargerRubriques(); toast("Renommée");
+};
+
+$("listeRub").onclick = async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.active) {
+    const r = rubriques.find(x => x.id == b.dataset.active);
+    await supabase.from("rubriques").update({ active: !r.active }).eq("id", r.id);
+  }
+  if (b.dataset.supprub) {
+    const r = rubriques.find(x => x.id == b.dataset.supprub);
+    if (!confirm(`Supprimer la rubrique « ${r.libelle} » et son contenu pour TOUS les artistes ?\n(Pour la cacher sans perdre le contenu, utilisez plutôt « Désactiver ».)`)) return;
+    await supabase.from("rubriques").delete().eq("id", r.id);
+  }
+  const i = Number(b.dataset.monter ?? b.dataset.descendre);
+  if (b.dataset.monter || b.dataset.descendre) {
+    const j = b.dataset.monter ? i - 1 : i + 1;
+    const a = rubriques[i], c = rubriques[j];
+    await supabase.from("rubriques").update({ ordre: c.ordre }).eq("id", a.id);
+    await supabase.from("rubriques").update({ ordre: a.ordre }).eq("id", c.id);
+  }
+  await chargerRubriques(); afficherRubriques();
+};
+
+await chargerRubriques();
+afficherRubriques();
+await chargerArtistes();
+</script>
+</body>
+</html>

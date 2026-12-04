@@ -20,3 +20,17 @@ button:disabled{opacity:.5;cursor:wait}
 .login{width:100%;max-width:380px}
 .login h1{text-align:center;letter-spacing:.08em}
 .vide{text-align:center;color:var(--doux);padding:40px 0}
+.onglets{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.onglets button{background:transparent;border:1px solid var(--bord);color:var(--texte)}
+.onglets button.actif{background:var(--accent);border-color:var(--accent)}
+.ligne{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ligne>*{flex:1 1 auto}
+.liste-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--bord)}
+.liste-item:last-child{border-bottom:0}
+.petit{padding:6px 10px;font-size:.85rem}
+.danger{background:#a4302a}
+.bascule{display:flex;align-items:center;gap:8px;color:var(--texte);margin:8px 0 0}
+.bascule input{width:auto;transform:scale(1.3)}
+.champ{border-top:1px solid var(--bord);padding-top:12px;margin-top:12px}
+.champ:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--carte);border:1px solid var(--ok);padding:10px 16px;border-radius:8px;display:none}
