@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>FENRIR – Espace artistes</title>
+<link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+</head>
+<body>
+<main class="centre">
+  <form class="carte login" id="form">
+    <h1>FENRIR</h1>
+    <p class="doux" style="text-align:center">Espace artistes</p>
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="mdp">Mot de passe</label>
+    <input id="mdp" type="password" autocomplete="current-password" required>
+    <div class="erreur" id="erreur"></div>
+    <button type="submit" id="btn" style="width:100%;margin-top:8px">Se connecter</button>
+  </form>
+</main>
+<script type="module">
+import { supabase, profilCourant } from "./js/common.js";
+
+async function redirige() {
+  const p = await profilCourant();
+  if (p) location.replace(p.is_admin ? "admin.html" : "artiste.html");
+}
+redirige();
+
+document.getElementById("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("btn"), err = document.getElementById("erreur");
+  btn.disabled = true; err.textContent = "";
+  const { error } = await supabase.auth.signInWithPassword({
+    email: document.getElementById("email").value.trim(),
+    password: document.getElementById("mdp").value,
+  });
+  btn.disabled = false;
+  if (error) { err.textContent = "E-mail ou mot de passe incorrect."; return; }
+  redirige();
+});
+</script>
+</body>
+</html>

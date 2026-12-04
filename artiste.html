@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>FENRIR – Mes infos</title>
+<link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="barre">
+  <h1>FENRIR</h1>
+  <div><a id="retourAdmin" class="bouton secondaire" href="admin.html" hidden>← Admin</a>
+  <button class="secondaire" id="deco">Déconnexion</button></div>
+</header>
+<main class="conteneur">
+  <p id="bonjour" class="doux"></p>
+  <div id="infos"><p class="vide">Chargement…</p></div>
+</main>
+<script type="module">
+import { supabase, profilCourant, deconnexion, esc, texteRiche, dateFr } from "./js/common.js";
+
+document.getElementById("deco").onclick = deconnexion;
+
+const moi = await profilCourant();
+if (!moi) location.replace("./");
+
+// Un admin peut prévisualiser la page d'un artiste : artiste.html?id=...
+const idApercu = moi.is_admin ? new URLSearchParams(location.search).get("id") : null;
+const cible = idApercu || moi.id;
+if (moi.is_admin) document.getElementById("retourAdmin").hidden = false;
+
+let nom = moi.nom;
+if (idApercu) {
+  const { data } = await supabase.from("profiles").select("nom").eq("id", idApercu).single();
+  nom = (data?.nom || "") + " (aperçu admin)";
+}
+document.getElementById("bonjour").textContent = `Bonjour ${nom} 👋 Voici les infos pour votre venue.`;
+
+const { data: rubriques } = await supabase.from("rubriques").select("*").eq("active", true).order("ordre");
+let q = supabase.from("infos").select("rubrique_id, valeur").eq("artiste_id", cible).neq("valeur", "");
+if (idApercu) q = q.eq("visible", true); // l'aperçu montre exactement ce que voit l'artiste
+const { data: infos, error } = await q;
+
+const zone = document.getElementById("infos");
+if (error) { zone.innerHTML = `<p class="erreur">Impossible de charger vos informations.</p>`; throw error; }
+
+const parRubrique = Object.fromEntries((infos || []).map(i => [i.rubrique_id, i.valeur]));
+const cartes = [];
+for (const r of rubriques || []) {
+  const v = parRubrique[r.id];
+  if (!v) continue;
+  let contenu;
+  if (r.type === "lien") contenu = `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
+  else if (r.type === "date") contenu = esc(dateFr(v));
+  else if (r.type === "fichier") {
+    const { data } = await supabase.storage.from("documents").createSignedUrl(v, 3600);
+    const nomFichier = v.split("/").pop();
+    contenu = data?.signedUrl
+      ? `<a class="bouton" href="${esc(data.signedUrl)}" target="_blank" rel="noopener">Ouvrir ${esc(nomFichier)}</a>`
+      : `<span class="doux">Fichier indisponible</span>`;
+  } else contenu = texteRiche(v);
+  cartes.push(`<section class="carte"><h2>${esc(r.libelle)}</h2><div>${contenu}</div></section>`);
+}
+zone.innerHTML = cartes.length ? cartes.join("") : `<p class="vide">Aucune information pour le moment. Revenez bientôt !</p>`;
+</script>
+</body>
+</html>
