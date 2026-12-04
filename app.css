@@ -57,3 +57,27 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ciel);border-col
 .carte.alerte{background:#fff8e6;border:1px solid #e0b44c;border-left:6px solid #0f61aa;box-shadow:0 2px 6px rgba(15,97,170,.12)}
 .carte.alerte h2{color:#0f61aa;text-transform:uppercase;letter-spacing:.04em;font-size:.95rem}
 .carte.alerte h2::before{content:"!";display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#0f61aa;border:0;color:#fff;font-weight:800;font-size:.8rem}
+/* ===== Admin plein écran ===== */
+.conteneur.large{max-width:1400px}
+.admin-grille{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.admin-grille>.carte,.panneau>.carte{margin:0}
+.liste-artistes{margin-top:8px;display:flex;flex-direction:column;gap:2px}
+.item-artiste{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:transparent;color:var(--texte);border:1px solid transparent;border-radius:8px;padding:8px 10px;font-weight:400}
+.item-artiste span{color:var(--doux);font-size:.85rem}
+.item-artiste:hover{background:var(--fond);filter:none}
+.item-artiste.actif{background:var(--ciel);border-color:var(--accent)}
+.entete-edition{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.grille-champs{display:grid;grid-template-columns:1fr;gap:12px}
+.grille-champs .champ{border:1px solid var(--bord);border-radius:10px;padding:12px;margin:0}
+.grille-champs .champ label:first-child{margin-top:0;font-weight:600;color:var(--vert)}
+.barre-enregistrer{position:sticky;bottom:0;background:linear-gradient(transparent,#fff 30%);padding:16px 0 8px;margin-top:8px}
+.zone-compte{border-top:1px solid var(--bord);margin-top:16px;padding-top:12px}
+.zone-compte h3{font-size:.95rem;margin:0 0 8px;color:var(--doux)}
+@media (min-width:900px){
+  .admin-grille{grid-template-columns:300px 1fr}
+  .colonne{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}
+}
+@media (min-width:1200px){
+  .grille-champs{grid-template-columns:1fr 1fr}
+}
+#rubriques{max-width:900px}
