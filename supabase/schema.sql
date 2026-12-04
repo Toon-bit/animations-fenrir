@@ -84,8 +84,16 @@ drop policy if exists infos_admin on public.infos;
 create policy infos_admin on public.infos
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+-- Droits d'accès explicites (fonctionne que l'option « Grant API access
+-- automatically » soit cochée ou non). Les visiteurs non connectés : rien.
+revoke all on public.profiles, public.rubriques, public.infos from anon;
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.rubriques, public.infos to authenticated;
+grant usage on all sequences in schema public to authenticated;
+grant execute on function public.is_admin() to authenticated;
+
 -- Empêche un artiste de se donner lui-même les droits admin
-revoke update on public.profiles from authenticated;
+revoke insert, update, delete on public.profiles from authenticated;
 grant  update (nom) on public.profiles to authenticated;
 -- (l'admin passe par la policy profils_admin ; la colonne is_admin
 --  ne se modifie que depuis le SQL Editor)
