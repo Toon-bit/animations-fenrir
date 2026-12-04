@@ -36,13 +36,18 @@ $$;
 create table if not exists public.rubriques (
   id        bigint generated always as identity primary key,
   libelle   text not null,
-  type      text not null default 'texte' check (type in ('texte','lien','date','fichier')),
+  type      text not null default 'texte',
   ordre     int  not null default 0,
   active    boolean not null default true
 );
 
 -- rattrape l'e-mail des comptes créés avant cette colonne
 update public.profiles p set email = u.email from auth.users u where u.id = p.id and p.email is null;
+
+-- Types de rubrique autorisés ("info" = message important affiché en haut)
+alter table public.rubriques drop constraint if exists rubriques_type_check;
+alter table public.rubriques add constraint rubriques_type_check
+  check (type in ('texte','lien','date','fichier','info'));
 
 -- 3. Valeurs par artiste et par rubrique ------------------------------
 create table if not exists public.infos (

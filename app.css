@@ -54,3 +54,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ciel);border-col
 .carte h2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ciel);border:2px solid var(--vert);margin-right:8px;vertical-align:middle}
 .accueil img.logo{width:auto}
 [hidden]{display:none!important}
+.carte.alerte{background:#fff8e6;border:1px solid #e0b44c;border-left:6px solid #0f61aa;box-shadow:0 2px 6px rgba(15,97,170,.12)}
+.carte.alerte h2{color:#0f61aa;text-transform:uppercase;letter-spacing:.04em;font-size:.95rem}
+.carte.alerte h2::before{content:"!";display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#0f61aa;border:0;color:#fff;font-weight:800;font-size:.8rem}

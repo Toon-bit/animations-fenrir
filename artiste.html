@@ -52,7 +52,9 @@ if (error) { zone.innerHTML = `<p class="erreur">Impossible de charger vos infor
 
 const parRubrique = Object.fromEntries((infos || []).map(i => [i.rubrique_id, i.valeur]));
 const cartes = [];
-for (const r of rubriques || []) {
+// Les infos importantes passent toujours en premier
+const triees = [...(rubriques || [])].sort((a, b) => (b.type === "info") - (a.type === "info"));
+for (const r of triees) {
   const v = parRubrique[r.id];
   if (!v) continue;
   let contenu;
@@ -65,7 +67,8 @@ for (const r of rubriques || []) {
       ? `<a class="bouton" href="${esc(data.signedUrl)}" target="_blank" rel="noopener">Ouvrir ${esc(nomFichier)}</a>`
       : `<span class="doux">Fichier indisponible</span>`;
   } else contenu = texteRiche(v);
-  cartes.push(`<section class="carte"><h2>${esc(r.libelle)}</h2><div>${contenu}</div></section>`);
+  const classe = r.type === "info" ? "carte alerte" : "carte";
+  cartes.push(`<section class="${classe}"><h2>${esc(r.libelle)}</h2><div>${contenu}</div></section>`);
 }
 zone.innerHTML = cartes.length ? cartes.join("") : `<div class="vide"><img src="img/korrigan.webp" alt="">Aucune information pour le moment. Revenez bientôt !</div>`;
 </script>

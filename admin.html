@@ -62,6 +62,7 @@
         <select id="rType" style="flex:0 0 140px">
           <option value="texte">Texte</option><option value="lien">Lien</option>
           <option value="date">Date</option><option value="fichier">Fichier</option>
+          <option value="info">Info importante (en haut)</option>
         </select>
         <button type="submit" style="flex:0 0 auto">Ajouter</button>
       </form>
@@ -185,7 +186,7 @@ async function ouvrirEdition(id) {
   $("edChamps").innerHTML = rubriques.filter(r => r.active).map(r => {
     const i = infos[r.id] || { valeur: "", visible: false };
     let champ;
-    if (r.type === "texte") champ = `<textarea data-val="${r.id}">${esc(i.valeur)}</textarea>`;
+    if (r.type === "texte" || r.type === "info") champ = `<textarea data-val="${r.id}">${esc(i.valeur)}</textarea>`;
     else if (r.type === "lien") champ = `<input type="url" data-val="${r.id}" value="${esc(i.valeur)}" placeholder="https://…">`;
     else if (r.type === "date") champ = `<input type="datetime-local" data-val="${r.id}" value="${esc(i.valeur)}">`;
     else champ = `<input type="hidden" data-val="${r.id}" value="${esc(i.valeur)}">
@@ -236,7 +237,7 @@ function afficherRubriques() {
     <div class="liste-item">
       <div class="ligne">
         <input value="${esc(r.libelle)}" data-lib="${r.id}">
-        <span class="doux" style="flex:0 0 auto">${r.type}</span>
+        <span class="doux" style="flex:0 0 auto">${r.type === "info" ? "info importante" : r.type}</span>
       </div>
       <div class="ligne" style="flex:0 0 auto">
         <button class="petit secondaire" data-monter="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
