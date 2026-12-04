@@ -106,7 +106,7 @@
 <div class="toast" id="toast"></div>
 
 <script type="module">
-import { supabase, profilCourant, deconnexion, esc, versEmail, versIdentifiant, identifiantValide } from "./js/common.js";
+import { supabase, profilCourant, deconnexion, esc, versEmail, versIdentifiant, identifiantValide, nomFichier, fichierAccepte, TYPES_FICHIERS } from "./js/common.js";
 
 const moi = await profilCourant();
 if (!moi) location.replace("./");
@@ -265,8 +265,8 @@ async function ouvrirEdition(id) {
     else if (r.type === "lien") champ = `<input type="url" data-val="${r.id}" value="${esc(i.valeur)}" placeholder="https://…">`;
     else if (r.type === "date") champ = `<input type="datetime-local" data-val="${r.id}" value="${esc(i.valeur)}">`;
     else champ = `<input type="hidden" data-val="${r.id}" value="${esc(i.valeur)}">
-      <div class="doux" data-nomfichier="${r.id}">${i.valeur ? "Fichier actuel : " + esc(i.valeur.split("/").pop()) : "Aucun fichier"}</div>
-      <input type="file" data-fichier="${r.id}">`;
+      <div class="doux" data-nomfichier="${r.id}">${i.valeur ? "Fichier actuel : " + esc(nomFichier(i.valeur)) : "Aucun fichier"}</div>
+      <input type="file" accept="${TYPES_FICHIERS}" data-fichier="${r.id}">`;
     return `<div class="champ"><label>${esc(r.libelle)}</label>${champ}
       <label class="bascule"><input type="checkbox" data-vis="${r.id}" ${i.visible ? "checked" : ""}> Visible par l'artiste</label></div>`;
   }).join("") || `<p class="doux">Aucune rubrique active.</p>`;
@@ -280,12 +280,13 @@ async function ouvrirEdition(id) {
 $("edChamps").onchange = async (e) => {
   const rid = e.target.dataset.fichier; if (!rid) return;
   const f = e.target.files[0]; if (!f) return;
+  if (!fichierAccepte(f)) { alert("Seuls les PDF et les images sont acceptés."); e.target.value = ""; return; }
   const propre = f.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]/g, "_");
   const chemin = `${artisteCourant.id}/${rid}-${propre}`;
   const { error } = await supabase.storage.from("documents").upload(chemin, f, { upsert: true });
   if (error) { alert("Envoi impossible : " + error.message); return; }
   document.querySelector(`[data-val="${rid}"]`).value = chemin;
-  document.querySelector(`[data-nomfichier="${rid}"]`).textContent = "Fichier actuel : " + propre + " (pensez à enregistrer)";
+  document.querySelector(`[data-nomfichier="${rid}"]`).textContent = "Fichier actuel : " + nomFichier(chemin) + " (pensez à enregistrer)";
   majApercu();
 };
 
@@ -316,13 +317,14 @@ function champDefaut(type, valeur, attr) {
   if (type === "lien") return `<input type="url" ${attr} value="${esc(valeur)}" placeholder="https://…">`;
   if (type === "date") return `<input type="datetime-local" ${attr} value="${esc(valeur)}">`;
   if (type === "fichier") return `<input type="hidden" ${attr} value="${esc(valeur)}">
-    <div class="doux" data-nomdefaut>${valeur ? "Fichier actuel : " + esc(valeur.split("/").pop()) : "Aucun fichier"}</div>
-    <input type="file" data-fichierdefaut>`;
+    <div class="doux" data-nomdefaut>${valeur ? "Fichier actuel : " + esc(nomFichier(valeur)) : "Aucun fichier"}</div>
+    <input type="file" accept="${TYPES_FICHIERS}" data-fichierdefaut>`;
   return `<textarea ${attr} rows="2">${esc(valeur)}</textarea>`;
 }
 
 async function envoyerFichierCommun(input) {
   const f = input.files[0]; if (!f) return null;
+  if (!fichierAccepte(f)) { alert("Seuls les PDF et les images sont acceptés."); input.value = ""; return null; }
   const propre = f.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]/g, "_");
   const chemin = `commun/${Date.now()}-${propre}`;
   const { error } = await supabase.storage.from("documents").upload(chemin, f, { upsert: true });
@@ -337,7 +339,7 @@ $("rDefautZone").onchange = async (e) => {
   if (!e.target.matches("[data-fichierdefaut]")) return;
   const chemin = await envoyerFichierCommun(e.target); if (!chemin) return;
   $("rDefaut").value = chemin;
-  $("rDefautZone").querySelector("[data-nomdefaut]").textContent = "Fichier prêt : " + chemin.split("/").pop();
+  $("rDefautZone").querySelector("[data-nomdefaut]").textContent = "Fichier prêt : " + nomFichier(chemin);
 };
 
 function afficherRubriques() {
@@ -381,7 +383,7 @@ $("listeRub").onchange = async (e) => {
     const chemin = await envoyerFichierCommun(e.target); if (!chemin) return;
     const bloc = e.target.closest(".rubrique-item");
     bloc.querySelector("[data-defaut]").value = chemin;
-    bloc.querySelector("[data-nomdefaut]").textContent = "Fichier prêt : " + chemin.split("/").pop() + " (cliquez sur Appliquer)";
+    bloc.querySelector("[data-nomdefaut]").textContent = "Fichier prêt : " + nomFichier(chemin) + " (cliquez sur Appliquer)";
     return;
   }
   const id = e.target.dataset.lib; if (!id) return;

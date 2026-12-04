@@ -204,3 +204,15 @@ update public.rubriques
 update public.rubriques set type = 'texte' where type in ('lien','date');
 alter table public.rubriques add constraint rubriques_type_check
   check (type in ('texte','fichier','info'));
+
+-- 9. -- Fichiers : un artiste ne peut lire un fichier que s'il figure dans l'une de
+-- SES rubriques marquées visibles (fichier personnel ou fichier commun).
+drop policy if exists documents_lecture on storage.objects;
+create policy documents_lecture on storage.objects
+  for select to authenticated
+  using (bucket_id = 'documents'
+         and (public.is_admin()
+              or exists (select 1 from public.infos i
+                          where i.artiste_id = auth.uid()
+                            and i.visible
+                            and i.valeur = storage.objects.name)));

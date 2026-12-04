@@ -47,3 +47,12 @@ export function versIdentifiant(email) {
 export function identifiantValide(id) {
   return /^[a-z0-9][a-z0-9._-]{1,39}$/.test(id);
 }
+
+// Nom lisible d'un fichier stocké ("abc/12-plan.pdf" -> "plan.pdf")
+export function nomFichier(chemin) {
+  return (chemin || "").split("/").pop().replace(/^\d+-/, "");
+}
+export const TYPES_FICHIERS = "application/pdf,image/*";
+export function fichierAccepte(f) {
+  return f && (f.type === "application/pdf" || f.type.startsWith("image/"));
+}

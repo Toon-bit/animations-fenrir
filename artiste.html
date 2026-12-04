@@ -23,7 +23,7 @@
   <img class="deco-bas" src="img/loup.webp" alt="">
 </main>
 <script type="module">
-import { supabase, profilCourant, deconnexion, esc, texteRiche, dateFr } from "./js/common.js";
+import { supabase, profilCourant, deconnexion, esc, texteRiche, dateFr, nomFichier } from "./js/common.js";
 
 document.getElementById("deco").onclick = deconnexion;
 
@@ -40,10 +40,14 @@ const zone = document.getElementById("infos");
 const { data: rubriques } = await supabase.from("rubriques").select("*").eq("active", true).order("ordre");
 
 const urlsSignees = {};
-async function urlFichier(chemin) {
+async function urlsFichier(chemin) {
   if (!(chemin in urlsSignees)) {
-    const { data } = await supabase.storage.from("documents").createSignedUrl(chemin, 3600);
-    urlsSignees[chemin] = data?.signedUrl || null;
+    const nom = nomFichier(chemin);
+    const [voir, telecharger] = await Promise.all([
+      supabase.storage.from("documents").createSignedUrl(chemin, 3600),
+      supabase.storage.from("documents").createSignedUrl(chemin, 3600, { download: nom }),
+    ]);
+    urlsSignees[chemin] = voir.data?.signedUrl ? { voir: voir.data.signedUrl, telecharger: telecharger.data?.signedUrl, nom } : null;
   }
   return urlsSignees[chemin];
 }
@@ -63,11 +67,14 @@ async function afficher(nom, infos) {
     if (r.type === "lien") contenu = `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`;
     else if (r.type === "date") contenu = esc(dateFr(v));
     else if (r.type === "fichier") {
-      const url = await urlFichier(v);
-      const nomFichier = v.split("/").pop();
-      contenu = url
-        ? `<a class="bouton" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir ${esc(nomFichier)}</a>`
-        : `<span class="doux">Fichier indisponible</span>`;
+      const f = await urlsFichier(v);
+      if (!f) contenu = `<span class="doux">Fichier indisponible</span>`;
+      else {
+        const image = /\.(png|jpe?g|gif|webp|avif|heic|svg)$/i.test(f.nom);
+        contenu = (image ? `<a href="${esc(f.voir)}" target="_blank" rel="noopener"><img class="vignette" src="${esc(f.voir)}" alt="${esc(f.nom)}"></a>` : `<p class="doux" style="margin:0 0 8px">${esc(f.nom)}</p>`)
+          + `<div class="ligne"><a class="bouton" href="${esc(f.telecharger)}" download="${esc(f.nom)}">Télécharger</a>`
+          + `<a class="bouton secondaire" href="${esc(f.voir)}" target="_blank" rel="noopener">Ouvrir</a></div>`;
+      }
     } else contenu = texteRiche(v);
     const classe = r.type === "info" ? "carte alerte" : "carte";
     cartes.push(`<section class="${classe}"><h2>${esc(r.libelle)}</h2><div>${contenu}</div></section>`);
