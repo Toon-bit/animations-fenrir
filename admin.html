@@ -81,19 +81,25 @@
   <section id="rubriques" hidden>
     <div class="carte">
       <h2>Ajouter une rubrique</h2>
-      <form id="formRub" class="ligne">
-        <input id="rLib" placeholder="Nom de la rubrique" required>
-        <select id="rType" style="flex:0 0 140px">
-          <option value="texte">Texte</option><option value="lien">Lien</option>
-          <option value="date">Date</option><option value="fichier">Fichier</option>
-          <option value="info">Info importante (en haut)</option>
-        </select>
-        <button type="submit" style="flex:0 0 auto">Ajouter</button>
+      <form id="formRub">
+        <div class="ligne">
+          <input id="rLib" placeholder="Nom de la rubrique" required>
+          <select id="rType" style="flex:0 0 200px">
+            <option value="texte">Texte</option><option value="lien">Lien</option>
+            <option value="date">Date</option><option value="fichier">Fichier</option>
+            <option value="info">Info importante (en haut)</option>
+          </select>
+        </div>
+        <label>Valeur par défaut, pour tous les artistes (facultatif)</label>
+        <div id="rDefautZone"></div>
+        <label class="bascule"><input type="checkbox" id="rVisible"> Visible par défaut pour tous les artistes</label>
+        <button type="submit" style="margin-top:12px">Ajouter la rubrique</button>
       </form>
     </div>
     <div class="carte">
       <h2>Rubriques existantes</h2>
-      <p class="doux">Une rubrique désactivée est masquée pour tous les artistes, sans perdre son contenu.</p>
+      <p class="doux">Une rubrique désactivée est masquée pour tous les artistes, sans perdre son contenu.
+      Modifier une valeur par défaut met à jour tous les artistes qui avaient encore l'ancienne ; les artistes personnalisés ne changent pas.</p>
       <div id="listeRub"></div>
     </div>
   </section>
@@ -306,31 +312,79 @@ $("edEnregistrer").onclick = async () => {
 };
 
 // ===================== RUBRIQUES =====================
+// Champ de saisie d'une valeur par défaut selon le type
+function champDefaut(type, valeur, attr) {
+  if (type === "lien") return `<input type="url" ${attr} value="${esc(valeur)}" placeholder="https://…">`;
+  if (type === "date") return `<input type="datetime-local" ${attr} value="${esc(valeur)}">`;
+  if (type === "fichier") return `<input type="hidden" ${attr} value="${esc(valeur)}">
+    <div class="doux" data-nomdefaut>${valeur ? "Fichier actuel : " + esc(valeur.split("/").pop()) : "Aucun fichier"}</div>
+    <input type="file" data-fichierdefaut>`;
+  return `<textarea ${attr} rows="2">${esc(valeur)}</textarea>`;
+}
+
+async function envoyerFichierCommun(input) {
+  const f = input.files[0]; if (!f) return null;
+  const propre = f.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]/g, "_");
+  const chemin = `commun/${Date.now()}-${propre}`;
+  const { error } = await supabase.storage.from("documents").upload(chemin, f, { upsert: true });
+  if (error) { alert("Envoi impossible : " + error.message); return null; }
+  return chemin;
+}
+
+function majChampDefautCreation() { $("rDefautZone").innerHTML = champDefaut($("rType").value, "", 'id="rDefaut"'); }
+$("rType").onchange = majChampDefautCreation;
+majChampDefautCreation();
+$("rDefautZone").onchange = async (e) => {
+  if (!e.target.matches("[data-fichierdefaut]")) return;
+  const chemin = await envoyerFichierCommun(e.target); if (!chemin) return;
+  $("rDefaut").value = chemin;
+  $("rDefautZone").querySelector("[data-nomdefaut]").textContent = "Fichier prêt : " + chemin.split("/").pop();
+};
+
 function afficherRubriques() {
   $("listeRub").innerHTML = rubriques.map((r, idx) => `
-    <div class="liste-item">
+    <div class="rubrique-item" data-rid="${r.id}">
       <div class="ligne">
         <input value="${esc(r.libelle)}" data-lib="${r.id}">
-        <span class="doux" style="flex:0 0 auto">${r.type === "info" ? "info importante" : r.type}</span>
+        <span class="doux" style="flex:0 0 auto">${r.type === "info" ? "info importante" : r.type}${r.active ? "" : " (désactivée)"}</span>
+        <div class="ligne" style="flex:0 0 auto">
+          <button class="petit secondaire" data-monter="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button class="petit secondaire" data-descendre="${idx}" ${idx === rubriques.length - 1 ? "disabled" : ""}>↓</button>
+          <button class="petit ${r.active ? "secondaire" : ""}" data-active="${r.id}">${r.active ? "Désactiver" : "Activer"}</button>
+          <button class="petit danger" data-supprub="${r.id}">Supprimer</button>
+        </div>
       </div>
-      <div class="ligne" style="flex:0 0 auto">
-        <button class="petit secondaire" data-monter="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-        <button class="petit secondaire" data-descendre="${idx}" ${idx === rubriques.length - 1 ? "disabled" : ""}>↓</button>
-        <button class="petit ${r.active ? "secondaire" : ""}" data-active="${r.id}">${r.active ? "Désactiver" : "Activer"}</button>
-        <button class="petit danger" data-supprub="${r.id}">Supprimer</button>
-      </div>
+      <details ${r.valeur_defaut || r.visible_defaut ? "open" : ""}>
+        <summary class="doux">Valeur par défaut</summary>
+        ${champDefaut(r.type, r.valeur_defaut || "", `data-defaut="${r.id}"`)}
+        <div class="ligne" style="margin-top:6px">
+          <label class="bascule" style="margin:0"><input type="checkbox" data-visdefaut="${r.id}" ${r.visible_defaut ? "checked" : ""}> Visible par défaut</label>
+          <button class="petit" data-enrdefaut="${r.id}" style="flex:0 0 auto">Appliquer le défaut</button>
+        </div>
+      </details>
     </div>`).join("");
 }
 
 $("formRub").onsubmit = async (e) => {
   e.preventDefault();
   const ordre = (rubriques.at(-1)?.ordre || 0) + 10;
-  const { error } = await supabase.from("rubriques").insert({ libelle: $("rLib").value.trim(), type: $("rType").value, ordre });
+  const { error } = await supabase.from("rubriques").insert({
+    libelle: $("rLib").value.trim(), type: $("rType").value, ordre,
+    valeur_defaut: $("rDefaut").value, visible_defaut: $("rVisible").checked,
+  });
   if (error) return alert(error.message);
-  e.target.reset(); await chargerRubriques(); afficherRubriques(); toast("Rubrique ajoutée");
+  e.target.reset(); majChampDefautCreation();
+  await chargerRubriques(); afficherRubriques(); toast("Rubrique ajoutée pour tous les artistes");
 };
 
 $("listeRub").onchange = async (e) => {
+  if (e.target.matches("[data-fichierdefaut]")) {
+    const chemin = await envoyerFichierCommun(e.target); if (!chemin) return;
+    const bloc = e.target.closest(".rubrique-item");
+    bloc.querySelector("[data-defaut]").value = chemin;
+    bloc.querySelector("[data-nomdefaut]").textContent = "Fichier prêt : " + chemin.split("/").pop() + " (cliquez sur Appliquer)";
+    return;
+  }
   const id = e.target.dataset.lib; if (!id) return;
   await supabase.from("rubriques").update({ libelle: e.target.value.trim() }).eq("id", id);
   await chargerRubriques(); toast("Renommée");
@@ -338,6 +392,16 @@ $("listeRub").onchange = async (e) => {
 
 $("listeRub").onclick = async (e) => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.enrdefaut) {
+    const id = b.dataset.enrdefaut;
+    const { error } = await supabase.from("rubriques").update({
+      valeur_defaut: document.querySelector(`[data-defaut="${id}"]`).value,
+      visible_defaut: document.querySelector(`[data-visdefaut="${id}"]`).checked,
+    }).eq("id", id);
+    if (error) return alert(error.message);
+    await chargerRubriques(); afficherRubriques(); toast("Défaut appliqué");
+    return;
+  }
   if (b.dataset.active) {
     const r = rubriques.find(x => x.id == b.dataset.active);
     await supabase.from("rubriques").update({ active: !r.active }).eq("id", r.id);

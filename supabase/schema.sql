@@ -134,3 +134,59 @@ select * from (values
   ('Repas',               'texte',   60)
 ) as v(libelle, type, ordre)
 where not exists (select 1 from public.rubriques);
+-- 7. Valeurs par défaut des rubriques -----------------------------------
+-- Chaque rubrique peut avoir une valeur et une visibilité par défaut,
+-- appliquées à tous les artistes (existants et futurs). Un artiste dont la
+-- valeur a été personnalisée n'est pas modifié.
+alter table public.rubriques add column if not exists valeur_defaut  text    not null default '';
+alter table public.rubriques add column if not exists visible_defaut boolean not null default false;
+
+-- Nouvelle rubrique : on la remplit pour tous les artistes
+create or replace function public.rubrique_apres_creation()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.infos (artiste_id, rubrique_id, valeur, visible)
+  select p.id, new.id, new.valeur_defaut, new.visible_defaut
+  from public.profiles p where not p.is_admin
+  on conflict (artiste_id, rubrique_id) do nothing;
+  return new;
+end $$;
+drop trigger if exists rubrique_apres_creation on public.rubriques;
+create trigger rubrique_apres_creation after insert on public.rubriques
+  for each row execute function public.rubrique_apres_creation();
+
+-- Défaut modifié : on met à jour les artistes qui avaient encore l'ancien défaut
+create or replace function public.rubrique_apres_modif_defaut()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update public.infos i
+     set valeur = new.valeur_defaut, visible = new.visible_defaut, updated_at = now()
+   where i.rubrique_id = new.id
+     and i.valeur = old.valeur_defaut
+     and i.visible = old.visible_defaut;
+  -- rattrape les artistes qui n'avaient encore rien pour cette rubrique
+  insert into public.infos (artiste_id, rubrique_id, valeur, visible)
+  select p.id, new.id, new.valeur_defaut, new.visible_defaut
+  from public.profiles p where not p.is_admin
+  on conflict (artiste_id, rubrique_id) do nothing;
+  return new;
+end $$;
+drop trigger if exists rubrique_apres_modif_defaut on public.rubriques;
+create trigger rubrique_apres_modif_defaut after update of valeur_defaut, visible_defaut on public.rubriques
+  for each row when (old.valeur_defaut is distinct from new.valeur_defaut
+                  or old.visible_defaut is distinct from new.visible_defaut)
+  execute function public.rubrique_apres_modif_defaut();
+
+-- Nouvel artiste : il reçoit les valeurs par défaut de toutes les rubriques
+create or replace function public.artiste_apres_creation()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.infos (artiste_id, rubrique_id, valeur, visible)
+  select new.id, r.id, r.valeur_defaut, r.visible_defaut
+  from public.rubriques r
+  on conflict (artiste_id, rubrique_id) do nothing;
+  return new;
+end $$;
+drop trigger if exists artiste_apres_creation on public.profiles;
+create trigger artiste_apres_creation after insert on public.profiles
+  for each row execute function public.artiste_apres_creation();
