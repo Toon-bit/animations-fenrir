@@ -28,7 +28,8 @@
       <h2>Nouvel artiste</h2>
       <form id="formCreer">
         <label>Nom affiché</label><input id="cNom" required>
-        <label>E-mail (identifiant)</label><input id="cEmail" type="email" required>
+        <label>Identifiant de connexion</label><input id="cEmail" required autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ex. korrigans-joyeux">
+        <p class="doux" style="margin:4px 0 0">Lettres minuscules, chiffres, point, tiret ou tiret bas, sans espace ni accent.</p>
         <label>Mot de passe</label>
         <div class="ligne"><input id="cMdp" required minlength="8"><button type="button" class="secondaire" id="genMdp" style="flex:0 0 auto">Générer</button></div>
         <div class="erreur" id="cErr"></div>
@@ -75,7 +76,7 @@
 <div class="toast" id="toast"></div>
 
 <script type="module">
-import { supabase, profilCourant, deconnexion, esc } from "./js/common.js";
+import { supabase, profilCourant, deconnexion, esc, versEmail, versIdentifiant, identifiantValide } from "./js/common.js";
 
 const moi = await profilCourant();
 if (!moi) location.replace("./");
@@ -119,7 +120,7 @@ async function chargerArtistes() {
   artistes = data || [];
   $("listeArtistes").innerHTML = artistes.length ? artistes.map(a => `
     <div class="liste-item">
-      <div><strong>${esc(a.nom)}</strong><br><span class="doux">${esc(a.email || "")}</span></div>
+      <div><strong>${esc(a.nom)}</strong><br><span class="doux">${esc(versIdentifiant(a.email))}</span></div>
       <div class="ligne" style="flex:0 0 auto">
         <button class="petit" data-edit="${a.id}">Infos</button>
         <button class="petit secondaire" data-mdp="${a.id}">Mot de passe</button>
@@ -130,19 +131,20 @@ async function chargerArtistes() {
 
 $("formCreer").onsubmit = async (e) => {
   e.preventDefault(); $("cErr").textContent = "";
-  const nom = $("cNom").value.trim(), email = $("cEmail").value.trim(), mdp = $("cMdp").value;
+  const nom = $("cNom").value.trim(), identifiant = $("cEmail").value.trim().toLowerCase(), mdp = $("cMdp").value;
+  if (!identifiantValide(identifiant)) { $("cErr").textContent = "Identifiant invalide : 2 à 40 caractères, lettres minuscules, chiffres, point, tiret ou tiret bas."; return; }
   try {
-    await comptes({ action: "creer", nom, email, mot_de_passe: mdp });
+    await comptes({ action: "creer", nom, email: versEmail(identifiant), mot_de_passe: mdp });
     toast("Compte créé");
-    alertIdentifiants(nom, email, mdp);
+    alertIdentifiants(nom, identifiant, mdp);
     e.target.reset(); $("cMdp").value = genererMdp();
     await chargerArtistes();
-  } catch (err) { $("cErr").textContent = err.message; }
+  } catch (err) { $("cErr").textContent = /already|exists/i.test(err.message) ? "Cet identifiant est déjà utilisé." : err.message; }
 };
 
-function alertIdentifiants(nom, email, mdp) {
+function alertIdentifiants(nom, identifiant, mdp) {
   const lien = location.href.replace(/admin\.html.*$/, "");
-  const txt = `Bonjour ${nom},\nVoici votre accès à l'espace artistes FENRIR :\n${lien}\nIdentifiant : ${email}\nMot de passe : ${mdp}`;
+  const txt = `Bonjour ${nom},\nVoici votre accès à l'espace artistes FENRIR :\n${lien}\nIdentifiant : ${identifiant}\nMot de passe : ${mdp}`;
   $("cErr").innerHTML = `<span class="succes">Identifiants à transmettre à l'artiste :</span><textarea readonly style="margin-top:6px">${esc(txt)}</textarea>`;
 }
 

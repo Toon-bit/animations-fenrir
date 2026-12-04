@@ -18,8 +18,8 @@
   <form class="carte" id="form">
     <img class="logo" src="img/logo.png" alt="FENRIR – Festival des elfes, des nains, des rôlistes, de l'imaginaire et des rêveries">
     <p class="doux" style="text-align:center;margin-top:0">Espace artistes</p>
-    <label for="email">E-mail</label>
-    <input id="email" type="email" autocomplete="username" required>
+    <label for="email">Identifiant</label>
+    <input id="email" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     <label for="mdp">Mot de passe</label>
     <input id="mdp" type="password" autocomplete="current-password" required>
     <div class="erreur" id="erreur"></div>
@@ -28,7 +28,7 @@
   </div>
 </main>
 <script type="module">
-import { supabase, profilCourant } from "./js/common.js";
+import { supabase, profilCourant, versEmail } from "./js/common.js";
 
 async function redirige() {
   const p = await profilCourant();
@@ -41,11 +41,11 @@ document.getElementById("form").addEventListener("submit", async (e) => {
   const btn = document.getElementById("btn"), err = document.getElementById("erreur");
   btn.disabled = true; err.textContent = "";
   const { error } = await supabase.auth.signInWithPassword({
-    email: document.getElementById("email").value.trim(),
+    email: versEmail(document.getElementById("email").value),
     password: document.getElementById("mdp").value,
   });
   btn.disabled = false;
-  if (error) { err.textContent = "E-mail ou mot de passe incorrect."; return; }
+  if (error) { err.textContent = "Identifiant ou mot de passe incorrect."; return; }
   redirige();
 });
 </script>

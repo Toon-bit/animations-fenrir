@@ -32,3 +32,18 @@ export async function deconnexion() {
   await supabase.auth.signOut();
   location.href = "./";
 }
+
+// Les artistes se connectent avec un simple identifiant. Supabase exige une
+// adresse e-mail : on en fabrique une interne, jamais montrée ni utilisée pour
+// envoyer des mails. Un identifiant contenant "@" (compte admin) reste tel quel.
+const DOMAINE_INTERNE = "artistes.festivalfenrir.com";
+export function versEmail(identifiant) {
+  const id = identifiant.trim().toLowerCase();
+  return id.includes("@") ? id : `${id}@${DOMAINE_INTERNE}`;
+}
+export function versIdentifiant(email) {
+  return (email || "").endsWith("@" + DOMAINE_INTERNE) ? email.split("@")[0] : (email || "");
+}
+export function identifiantValide(id) {
+  return /^[a-z0-9][a-z0-9._-]{1,39}$/.test(id);
+}
