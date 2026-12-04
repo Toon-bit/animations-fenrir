@@ -40,7 +40,7 @@ if (idApercu) {
   const { data } = await supabase.from("profiles").select("nom").eq("id", idApercu).single();
   nom = (data?.nom || "") + " (aperçu admin)";
 }
-document.getElementById("bonjour").textContent = `Bonjour ${nom} 👋 Voici les infos pour votre venue.`;
+document.getElementById("bonjour").textContent = `Bonjour ${nom}, voici les infos pour votre venue.`;
 
 const { data: rubriques } = await supabase.from("rubriques").select("*").eq("active", true).order("ordre");
 let q = supabase.from("infos").select("rubrique_id, valeur").eq("artiste_id", cible).neq("valeur", "");

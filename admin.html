@@ -223,7 +223,7 @@ function afficherRubriques() {
         <button class="petit secondaire" data-monter="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
         <button class="petit secondaire" data-descendre="${idx}" ${idx === rubriques.length - 1 ? "disabled" : ""}>↓</button>
         <button class="petit ${r.active ? "secondaire" : ""}" data-active="${r.id}">${r.active ? "Désactiver" : "Activer"}</button>
-        <button class="petit danger" data-supprub="${r.id}">✕</button>
+        <button class="petit danger" data-supprub="${r.id}">Supprimer</button>
       </div>
     </div>`).join("");
 }
