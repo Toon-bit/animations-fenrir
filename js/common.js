@@ -7,10 +7,17 @@ export function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-// Texte : échappe le HTML, garde les retours à la ligne, rend les liens cliquables
+// Texte : échappe le HTML, garde les retours à la ligne, et rend cliquables
+// les liens web, les adresses e-mail et les numéros de téléphone.
+const MOTIF_LIENS = /(https?:\/\/[^\s<]+)|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:\+33[\s.\-]?|\b0)[1-9](?:[\s.\-]?\d{2}){4})(?!\d)/g;
 export function texteRiche(s) {
   return esc(s)
-    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+    .replace(MOTIF_LIENS, (m, url, mail, tel) => {
+      if (url) return `<a href="${url}" target="_blank" rel="noopener">${url}</a>`;
+      if (mail) return `<a href="mailto:${mail}">${mail}</a>`;
+      const num = tel.replace(/[\s.\-]/g, "").replace(/^0/, "+33");
+      return `<a href="tel:${num}">${tel}</a>`;
+    })
     .replace(/\n/g, "<br>");
 }
 
