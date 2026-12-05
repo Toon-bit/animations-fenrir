@@ -175,7 +175,7 @@ function afficherCreation() {
   afficherListe();
   $("cNom").focus();
 }
-$("btnNouveau").onclick = afficherCreation;
+$("btnNouveau").onclick = () => { if (confirmerAbandon()) afficherCreation(); };
 
 $("formCreer").onsubmit = async (e) => {
   e.preventDefault(); $("cErr").textContent = "";
@@ -223,8 +223,24 @@ $("edChamps").addEventListener("input", majApercu);
 $("edChamps").addEventListener("change", majApercu);
 $("edNom").addEventListener("input", majApercu);
 
+// ===== Bouton Enregistrer actif seulement s'il y a des modifications =====
+let etatEnregistre = "";
+const signature = () => { const e = etatFormulaire(); return JSON.stringify([e.nom, e.infos]); };
+function majBoutonEnregistrer() {
+  const modifie = !!artisteCourant && signature() !== etatEnregistre;
+  $("edEnregistrer").disabled = !modifie;
+  $("edEnregistrer").textContent = modifie ? "Enregistrer les modifications" : "Aucune modification";
+}
+function marquerEnregistre() { etatEnregistre = signature(); majBoutonEnregistrer(); }
+$("edChamps").addEventListener("input", majBoutonEnregistrer);
+$("edChamps").addEventListener("change", majBoutonEnregistrer);
+$("edNom").addEventListener("input", majBoutonEnregistrer);
+const modificationsEnCours = () => !!artisteCourant && !$("edition").hidden && signature() !== etatEnregistre;
+const confirmerAbandon = () => !modificationsEnCours() || confirm("Des modifications ne sont pas enregistrées. Les abandonner ?");
+window.addEventListener("beforeunload", (e) => { if (modificationsEnCours()) e.preventDefault(); });
+
 $("listeArtistes").onclick = (e) => {
-  const b = e.target.closest("[data-edit]"); if (b) ouvrirEdition(b.dataset.edit);
+  const b = e.target.closest("[data-edit]"); if (b && confirmerAbandon()) ouvrirEdition(b.dataset.edit);
 };
 
 $("edMdp").onclick = async () => {
@@ -279,6 +295,7 @@ async function ouvrirEdition(id) {
   $("volet").hidden = false;
   $("apercuFrame").src = `artiste.html?id=${id}&integre=1`;
   afficherListe();
+  marquerEnregistre();
   if (window.innerWidth < 900) $("edition").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -292,15 +309,16 @@ $("edChamps").onchange = async (e) => {
   if (error) { alert("Envoi impossible : " + error.message); return; }
   document.querySelector(`[data-val="${rid}"]`).value = chemin;
   document.querySelector(`[data-nomfichier="${rid}"]`).textContent = "Fichier actuel : " + nomFichier(chemin) + " (pensez à enregistrer)";
-  majApercu();
+  majApercu(); majBoutonEnregistrer();
 };
 
 $("edEnregistrer").onclick = async () => {
   const nouveauNom = $("edNom").value.trim();
   if (!nouveauNom) { alert("Le nom ne peut pas être vide."); return; }
+  $("edEnregistrer").disabled = true; $("edEnregistrer").textContent = "Enregistrement…";
   if (nouveauNom !== artisteCourant.nom) {
     const { error } = await supabase.from("profiles").update({ nom: nouveauNom }).eq("id", artisteCourant.id);
-    if (error) { alert("Erreur : " + error.message); return; }
+    if (error) { alert("Erreur : " + error.message); majBoutonEnregistrer(); return; }
     artisteCourant.nom = nouveauNom;
     $("edTitre").textContent = `Infos de ${nouveauNom}`;
     await chargerArtistes();
@@ -313,7 +331,7 @@ $("edEnregistrer").onclick = async () => {
     updated_at: new Date().toISOString(),
   }));
   const { error } = await supabase.from("infos").upsert(lignes);
-  if (error) alert("Erreur : " + error.message); else toast("Enregistré");
+  if (error) { alert("Erreur : " + error.message); majBoutonEnregistrer(); } else { toast("Enregistré"); marquerEnregistre(); }
 };
 
 // ===================== RUBRIQUES =====================

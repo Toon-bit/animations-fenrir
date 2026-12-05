@@ -12,7 +12,7 @@ input,select,textarea{width:100%;padding:12px;border-radius:8px;border:1px solid
 textarea{min-height:90px;resize:vertical}
 button,.bouton{display:inline-block;padding:10px 16px;border-radius:8px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 button.secondaire,.bouton.secondaire{background:transparent;border:1px solid var(--bord);color:var(--texte)}
-button:disabled{opacity:.5;cursor:wait}
+button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(1)}
 .erreur{color:#b3261e;margin-top:10px;min-height:1.2em}
 .succes{color:var(--ok)}
 .doux{color:var(--doux);font-size:.9rem}
