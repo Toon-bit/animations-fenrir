@@ -216,3 +216,21 @@ create policy documents_lecture on storage.objects
                           where i.artiste_id = auth.uid()
                             and i.visible
                             and i.valeur = storage.objects.name)));
+
+-- 10. -- Suivi des visites des artistes (visible uniquement par l'admin)
+alter table public.profiles add column if not exists nb_visites      int not null default 0;
+alter table public.profiles add column if not exists derniere_visite timestamptz;
+
+-- Appelée par la page artiste à chaque ouverture. Une même visite n'est
+-- comptée qu'une fois par tranche de 5 minutes (pour ignorer les rechargements).
+create or replace function public.enregistrer_visite()
+returns void language sql security definer set search_path = public as $$
+  update public.profiles
+     set nb_visites = nb_visites + case when derniere_visite is null
+                                          or derniere_visite < now() - interval '5 minutes'
+                                        then 1 else 0 end,
+         derniere_visite = now()
+   where id = auth.uid() and not is_admin;
+$$;
+revoke execute on function public.enregistrer_visite() from public, anon;
+grant execute on function public.enregistrer_visite() to authenticated;

@@ -92,6 +92,9 @@ if (integre) {
   window.parent.postMessage({ type: "apercu-pret" }, location.origin);
 }
 
+// Compte la visite (artistes uniquement, jamais les aperçus de l'admin)
+if (!moi.is_admin) supabase.rpc("enregistrer_visite").then(() => {}); // .then() lance l'appel
+
 // Un admin peut prévisualiser la page d'un artiste : artiste.html?id=...
 const idApercu = moi.is_admin ? params.get("id") : null;
 const cible = idApercu || moi.id;

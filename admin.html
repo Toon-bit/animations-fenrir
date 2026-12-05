@@ -50,6 +50,7 @@
           <div>
             <h2 id="edTitre" style="margin:0"></h2>
             <span class="doux">Identifiant : <strong id="edIdent"></strong></span>
+            <div class="doux" id="edVisites"></div>
           </div>
           <a class="bouton secondaire" id="edApercu" target="_blank">Voir comme l'artiste</a>
         </div>
@@ -256,6 +257,10 @@ async function ouvrirEdition(id) {
   $("edTitre").textContent = `Infos de ${artisteCourant.nom}`;
   $("edNom").value = artisteCourant.nom;
   $("edIdent").textContent = versIdentifiant(artisteCourant.email);
+  const v = artisteCourant.nb_visites || 0, d = artisteCourant.derniere_visite;
+  $("edVisites").innerHTML = v
+    ? `Visites : <strong>${v}</strong> · Dernière visite : <strong>${esc(new Date(d).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }))}</strong>`
+    : `Visites : <strong>0</strong> · Jamais connecté`;
   $("edMdpZone").innerHTML = "";
   $("edApercu").href = `artiste.html?id=${id}`;
   $("edChamps").innerHTML = rubriques.filter(r => r.active).map(r => {
