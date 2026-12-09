@@ -15,13 +15,13 @@
 <body>
 <header class="barre">
   <div class="marque"><img class="logo" src="img/logo.png" alt="FENRIR"><span class="dates">22-23 mai 2027</span></div>
-  <div><a id="retourAdmin" class="bouton secondaire" href="admin.html" hidden>← Admin</a>
-  <button class="secondaire" id="deco">Déconnexion</button></div>
+  <div><a id="retourAdmin" class="bouton secondaire" href="admin.html" hidden>← Admin</a></div>
 </header>
 <main class="conteneur">
   <div class="accueil"><img src="img/hermine.webp" alt=""><p id="bonjour"></p></div>
   <div id="infos"><p class="vide">Chargement…</p></div>
   <img class="deco-bas" src="img/loup.webp" alt="">
+  <div style="text-align:center"><button class="secondaire" id="deco">Déconnexion</button></div>
 </main>
 <script type="module">
 import { supabase, profilCourant, deconnexion, esc, texteRiche, dateFr, nomFichier } from "./js/common.js";
